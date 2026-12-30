@@ -1,5 +1,6 @@
 // 每日目標怪獸：所有畫面。規則與資料在 model.js，怪獸繪圖在 monster.js（沿用「今天粗甚麼」v19）
 import * as M from './model.js';
+import * as C from './cloud.js';
 import { monsterSVG, shopPrice, shopItem, SHOP, bgClass, MONSTER_PARTS, OUTFIT_PARTS, OUTFIT_KEYS, partKeys, DEFAULT_MONSTER, partOptions, isPremiumOption, colorCss, fmtSize } from './monster.js';
 
 const $app = document.getElementById('app');
@@ -84,9 +85,9 @@ function renderToday({ still = false, fresh = null } = {}) {
     <div class="sec-h"><h2>未達成 <span>${todo.length} 個</span></h2><button class="q-pill q-add" type="button" id="once">＋ 臨時任務</button></div>
     ${todo.length ? `<ul class="q-list">${todo.map(g => row(g, fresh)).join('')}</ul>` : `<div class="card q-none">${list.length ? '全部達成了！' + esc(m.name) + '吃得好飽。' : `還沒有目標。<br><br><a class="btn game" href="#goal-new">新增第一個目標</a>`}</div>`}
     ${done.length ? `<div class="sec-h"><h2>已達成</h2><span>${done.length} 個</span></div><ul class="q-list">${done.map(g => row(g, fresh)).join('')}</ul>` : ''}
-    <div class="foot"><span>MVP 示範版：資料只存在這個瀏覽器，好友是示範資料</span><button class="link-btn" id="reset">清空，從我自己的目標開始</button></div>`,
+    ${M.cloud ? '' : `<div class="foot"><span>示範 模式：資料只存在這個瀏覽器，好友是示範資料</span><button class="link-btn" id="reset">清空，從我自己的目標開始</button></div>`}`,
   { tab: 'today', sub: dateText(t), still });
-  $('#reset').onclick = () => ask('清掉示範的目標、紀錄和怪獸，從零開始？', '從零開始', () => { M.reset(true); location.hash = '#design'; toast('清好了，先設計你的怪獸'); });
+  if ($('#reset')) $('#reset').onclick = () => ask('清掉示範的目標、紀錄和怪獸，從零開始？', '從零開始', () => { M.reset(true); location.hash = '#design'; toast('清好了，先設計你的怪獸'); });
   $('#once').onclick = onceModal;
   document.querySelectorAll('.q-row').forEach(bindRow);
 }
@@ -141,7 +142,7 @@ function bindRow(li) {
     li.classList.toggle('r', mx > 0); li.classList.toggle('l', mx < 0); li.classList.toggle('go', a >= TH);
   });
   c.addEventListener('pointerup', e => {
-    if (on && !axis) { const n = e.timeStamp; if (n - lastTap < 350) { lastTap = 0; setTimeout(() => amountModal(g), 0); } else lastTap = n; }
+    if (on && !axis) { const n = e.timeStamp; if (n - lastTap < 420) { lastTap = 0; setTimeout(() => amountModal(g), 0); } else lastTap = n; }
     end(true);
   });
   c.addEventListener('pointercancel', () => end(false));
@@ -300,16 +301,20 @@ function renderMonster() {
     <a class="btn game block" href="#design">換造型和服飾</a>
     <section class="card"><h3>成長變化</h3><p class="muted small">同一類目標達成 5 次會長出變化，20 次會升級。每升一級送 ${M.RULE.levelCoin} 金幣。${nt ? `再達成 ${nt[0] - R.total} 次得到「${nt[1]}」。` : ''}</p>
       <ul class="dex-grid q-dex">${Object.entries(M.CATS).map(([k, c]) => { const n = R.cats[k] || 0, lv = M.FEAT_AT.filter(x => n >= x).length; return `<li class="dex-cell ${n ? 'seen' : ''} lv${lv}"><i>${c.icon}</i><b>${c.label}</b><span>${n} 次</span><small>${lv ? c.change + (lv > 1 ? '（升級）' : '') : `再 ${5 - n} 次：${c.change}`}</small></li>`; }).join('')}</ul></section>
-    <section class="card growth"><div class="growth-pair"><figure><div class="growth-pen">${drawMon({ ...m, bg: 'none' }, 1)}</div><figcaption><b>一開始</b><span>20 公分</span></figcaption></figure><span class="growth-arrow">→</span><figure><div class="growth-pen now${bgClass(m)}">${drawMon(m, R.level, R.cats)}</div><figcaption><b>現在</b><span>${fmtSize(z.cm)} 公分</span></figcaption></figure></div></section>`, { tab: 'monster' });
+    <section class="card growth"><div class="growth-pair"><figure><div class="growth-pen">${drawMon({ ...m, bg: 'none' }, 1)}</div><figcaption><b>一開始</b><span>20 公分</span></figcaption></figure><span class="growth-arrow">→</span><figure><div class="growth-pen now${bgClass(m)}">${drawMon(m, R.level, R.cats)}</div><figcaption><b>現在</b><span>${fmtSize(z.cm)} 公分</span></figcaption></figure></div></section>
+    ${M.cloud ? `<section class="card account"><h3>我的帳號</h3><p class="muted small">${esc(C.user.email)}${M.S.me.owner ? '，你是主人' : ''}</p><form class="q-re"><input id="me-name" maxlength="12" autocomplete="nickname" aria-label="好友看到的名字" value="${esc(M.S.me.name)}"><button class="btn small ghost">改名字</button></form><button class="link-btn" id="out">登出</button></section>` : ''}`, { tab: 'monster' });
+  if (!M.cloud) return;
+  $('.account form').onsubmit = async e => { e.preventDefault(); const v = $('#me-name').value.trim(); if (!v) return toast('名字不能空白'); try { await C.rename(v); toast('名字改好了'); } catch (x) { toast(C.errText(x)); } };
+  $('#out').onclick = () => ask('登出？資料都在雲端，下次登入就會回來。', '登出', async () => { try { await C.logout(); history.replaceState(null, '', '#today'); route(); } catch (x) { toast(C.errText(x)); } });
 }
 let dt = 'shape';
 const PART = k => MONSTER_PARTS[k] || OUTFIT_PARTS[k];
 function renderDesign() {
   const m = { ...DEFAULT_MONSTER, ...M.S.monster }, premium = M.S.premium !== false; // Premium 由主人決定，和等級無關（沿用 v19）
   const owns = (p, v) => !shopPrice(p, v) || M.S.owned.includes(shopItem(p, v));
-  shell('換造型和服飾', `${premium ? '<div class="notice premium-notice"><b class="notice-h">PREMIUM 怪獸工作室</b><br><span>標 ★ 的是 Premium 專屬造型，服飾大家都能穿。</span></div>' : ''}<form class="card designer" novalidate><div id="d"></div>
+  shell(M.S.monster.name ? '換造型和服飾' : '設計你的怪獸', `${premium ? '<div class="notice premium-notice"><b class="notice-h">PREMIUM 怪獸工作室</b><br><span>標 ★ 的是 Premium 專屬造型，服飾大家都能穿。</span></div>' : ''}<form class="card designer" novalidate><div id="d"></div>
     <label class="field"><span>怪獸的名字</span><input id="m-name" maxlength="12" autocomplete="off" value="${esc(m.name)}"></label><p class="form-error" role="alert" hidden></p>
-    <button class="btn game block" type="submit">儲存造型</button><button class="link-btn" type="button" id="rnd">隨機來一隻</button></form>`, { tab: 'monster', back: '#monster' });
+    <button class="btn game block" type="submit">儲存造型</button><button class="link-btn" type="button" id="rnd">隨機來一隻</button></form>`, { tab: 'monster', back: M.S.monster.name ? '#monster' : '' });
   const box = $('#d');
   const draw = (b = true) => {
     const of = OUTFIT_KEYS.includes(dt), tabs = of ? OUTFIT_KEYS : partKeys(premium), sx = $('.part-tabs', box)?.scrollLeft || 0;
@@ -330,41 +335,103 @@ function renderDesign() {
     m[dt] = v; draw(); $(`.opt[data-v="${v}"]`, box)?.focus({ preventScroll: true });
   };
   $('#rnd').onclick = () => { for (const k of [...partKeys(premium), ...OUTFIT_KEYS]) { const o = partOptions(k, premium).map(([v]) => v).filter(v => owns(k, v)); m[k] = (OUTFIT_KEYS.includes(k) || MONSTER_PARTS[k]?.premium) && Math.random() < .5 ? 'none' : o[Math.floor(Math.random() * o.length)]; } draw(); scrollTo(0, 0); };
-  $('form').onsubmit = e => { e.preventDefault(); m.name = $('#m-name').value.trim(); if (!m.name) { const x = $('.form-error'); x.textContent = '幫怪獸取個名字'; x.hidden = false; $('#m-name').focus(); return; } M.S.monster = m; M.save(); toast('造型更新了'); location.hash = '#monster'; };
+  $('form').onsubmit = e => { e.preventDefault(); m.name = $('#m-name').value.trim(); if (!m.name) { const x = $('.form-error'); x.textContent = '幫怪獸取個名字'; x.hidden = false; $('#m-name').focus(); return; } const first = !M.S.monster.name; M.saveMonster(m); toast(first ? `${m.name}誕生了！` : '造型更新了'); const to = first ? '#today' : '#monster'; if (location.hash === to) route(); else location.hash = to; };
   draw(false);
 }
 
 // ───────── 5. 好友狀況 ─────────
 const fday = f => { const d = f.goals.filter(([g]) => !M.isWeekly(g) && !M.isOnce(g)); return [d.filter(([g, n]) => n >= g.times).length, d.length]; };
-function renderFriends() {
-  shell('好友狀況', `${M.S.friends.map(f => { const [d, n] = fday(f); return `<a class="card q-friend" href="#friend-${f.id}"><div class="q-pen${bgClass(f.monster)}">${drawMon(f.monster, f.level, f.cats, f.monster.name)}</div>
+// 雲端模式：先顯示上次抓到的，再抓最新的
+async function loadFriends(again) {
+  try { await C.friends(); } catch (x) { return toast(C.errText(x)); }
+  if (location.hash.startsWith('#friend') && !document.querySelector('.modal-wrap')) again();
+}
+let friendsAt = 0;
+function inviteModal() {
+  const url = `${location.origin}${location.pathname}#join-${M.S.me.invite}`;
+  const m = modal(`<h2>邀請好友</h2><p class="small">把連結傳給朋友。他註冊並接受後，你們就看得到彼此的狀況。</p><input id="inv-url" readonly value="${esc(url)}" aria-label="邀請連結"><div class="modal-actions">${navigator.share ? '<button class="btn ghost" data-sh>分享</button>' : ''}<button class="btn game" data-cp>複製連結</button></div><button class="link-btn" data-new>連結外流了？換一個新的</button>`);
+  $('[data-cp]', m.w).onclick = async () => { try { await navigator.clipboard.writeText($('#inv-url', m.w).value); toast('複製好了，貼給朋友吧'); } catch { $('#inv-url', m.w).select(); toast('請長按連結自己複製'); } };
+  if (navigator.share) $('[data-sh]', m.w).onclick = () => navigator.share({ title: '每日目標怪獸', text: `${M.S.me.name}邀請你一起養怪獸`, url: $('#inv-url', m.w).value }).catch(() => {});
+  $('[data-new]', m.w).onclick = async () => { try { await C.resetInvite(); m.close(); inviteModal(); toast('換好了，舊連結不能用了'); } catch (x) { toast(C.errText(x)); } };
+}
+function renderFriends(still = false) {
+  if (M.cloud && !still && Date.now() - friendsAt > 5000) { friendsAt = Date.now(); loadFriends(() => location.hash === '#friends' ? renderFriends(true) : route(true)); }
+  const F = M.S.friends;
+  shell('好友狀況', `${!F ? '<div class="card q-none">正在看看好友的狀況…</div>' : F.length ? '' : '<div class="card q-none">還沒有好友。把邀請連結傳給朋友，就能看到彼此的怪獸和進度。</div>'}${(F || []).map(f => { const [d, n] = fday(f); return `<a class="card q-friend" href="#friend-${f.id}"><div class="q-pen${bgClass(f.monster)}">${drawMon(f.monster, f.level, f.cats, f.monster.name)}</div>
       <div class="q-hero-info"><b>${esc(f.who)}<small>Lv.${f.level}</small>${f.premium ? '<i class="star-tag" aria-label="Premium">★</i>' : ''}</b><span class="muted small">${esc(f.monster.name)}，連續 ${f.streak} 天</span><div class="q-bar"><i style="width:${n ? d / n * 100 : 0}%"></i></div><span class="small"><b>今天達成 ${d}／${n}</b></span></div></a>`; }).join('')}
     <a class="card q-set" href="#friend-me"><span class="q-ic">👀</span><span class="q-main"><b>好友看到的我</b><small>確認私人目標有沒有藏好</small></span></a>
-    <button class="btn ghost block" id="inv">邀請好友</button>`, { tab: 'friends' });
-  $('#inv').onclick = () => toast('邀請連結要等接上帳號後才能用，現在是示範好友');
+    <button class="btn ${M.cloud ? 'game' : 'ghost'} block" id="inv">邀請好友</button>`, { tab: 'friends', still });
+  $('#inv').onclick = () => M.cloud ? inviteModal() : toast('邀請連結要等接上帳號後才能用，現在是示範好友');
 }
 function renderFriend(id) {
   const R = M.rewards(), t = M.today(), me = id === 'me';
-  const f = me ? { who: '好友看到的我', monster: M.S.monster, level: R.level, cats: R.cats, streak: M.streaks().cur, week: Array.from({ length: 7 }, (_, i) => { const s = M.dayStat(M.addDays(t, i - 6)); return s.total ? s.done / s.total : 0; }), goals: M.goalsToday().map(g => [g, M.progress(g).times]) } : M.S.friends.find(x => x.id === id);
+  const f = me ? { who: '好友看到的我', monster: M.S.monster, level: R.level, cats: R.cats, streak: M.streaks().cur, week: Array.from({ length: 7 }, (_, i) => { const s = M.dayStat(M.addDays(t, i - 6)); return s.total ? s.done / s.total : 0; }), goals: M.goalsToday().map(g => [g, M.progress(g).times]) } : (M.S.friends || []).find(x => x.id === id);
   if (!f) { location.replace('#friends'); return; }
   shell(f.who, `<div class="q-stage${bgClass(f.monster)}">${drawMon(f.monster, f.level, f.cats, f.monster.name)}</div>
     <section class="card"><div class="q-mhead"><h2>${esc(f.monster.name)}</h2><span class="q-lv" style="font-size:22px">Lv.${f.level}</span></div><p class="muted">連續達成 ${f.streak} 天</p>
       <div class="q-wk" style="margin-top:12px" role="img" aria-label="最近七天達成狀況">${f.week.map((w0, i) => { const [dn, tn] = fday(f), w = i === 6 && tn ? dn / tn : w0; const k = M.addDays(t, i - 6); return `<div><small>${M.WEEK[M.dow(k)]}</small><div class="q-dot ${w >= 1 ? 'full' : ''}" style="--w:${w * 100}%">${w >= 1 ? '✓' : ''}</div></div>`; }).join('')}</div></section>
     <section class="card"><h3>進行中的目標</h3>${f.goals.map(([g, n], i) => `<div class="q-fg"><span class="q-ic">${g.visible ? M.catOf(g.cat).icon : '🔒'}</span><div class="q-main"><b>${g.visible ? esc(g.name) : '私人目標'}</b>${segs(g, n / g.times)}<div class="q-meta"><span>${g.visible ? `${M.freqText(g)}${g.unit ? `，${M.num(g.total)}${esc(g.unit)}` : ''}` : ''}</span><b>${n}／${g.times} 次</b></div></div>${g.visible && !me ? `<button class="btn small ghost" data-i="${i}">沿用</button>` : ''}</div>`).join('') || '<p class="muted">沒有目標</p>'}</section>
-    ${me ? '' : `<section class="card toggles"><label class="toggle"><div><b>送他 Premium <span class="star-tag">★</span></b><small>可以用更多體型、漸層色、尾巴和特效</small></div><input type="checkbox" id="prem" ${f.premium ? 'checked' : ''}><span class="switch"></span></label></section>`}`, { tab: 'friends', back: '#friends' });
-  $('#prem')?.addEventListener('change', e => { f.premium = e.target.checked; M.save(); toast(f.premium ? `送 ${f.who} Premium 了` : `收回 ${f.who} 的 Premium 了`); });
+    ${me || M.cloud && !M.S.me.owner ? '' : `<section class="card toggles"><label class="toggle"><div><b>送他 Premium <span class="star-tag">★</span></b><small>可以用更多體型、漸層色、尾巴和特效</small></div><input type="checkbox" id="prem" ${f.premium ? 'checked' : ''}><span class="switch"></span></label></section>`}${M.cloud && !me ? '<button class="link-btn danger" id="unf">解除好友</button>' : ''}`, { tab: 'friends', back: '#friends' });
+  $('#unf')?.addEventListener('click', () => ask(`和${f.who}解除好友？你們會看不到彼此的狀況。`, '解除', async () => { try { await C.removeFriend(f.id); M.setFriends(M.S.friends.filter(x => x !== f)); location.hash = '#friends'; } catch (x) { toast(C.errText(x)); } }, true));
+  $('#prem')?.addEventListener('change', async e => { if (M.cloud) try { await C.setPremium(f.id, e.target.checked); } catch (x) { e.target.checked = !e.target.checked; return toast(C.errText(x)); } f.premium = e.target.checked; M.save(); toast(f.premium ? `送 ${f.who} Premium 了` : `收回 ${f.who} 的 Premium 了`); });
   $('#main').onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; const { name, cat, freq, days, total, unit, times } = f.goals[b.dataset.i][0]; draft = { name, cat, freq, days, total, unit, times, from: f.who }; location.hash = '#goal-new'; };
 }
 
-function route() {
+// ───────── 登入、接受邀請（雲端模式）─────────
+let joining = ''; try { joining = sessionStorage.getItem('goal-join') || ''; } catch { /* 沒關係 */ }
+const setJoin = c => { joining = c; try { c ? sessionStorage.setItem('goal-join', c) : sessionStorage.removeItem('goal-join'); } catch { /* 沒關係 */ } };
+let reg = null;
+function renderLogin() {
+  reg ??= true; const mon = monsterSVG({ ...DEFAULT_MONSTER, horns: 'devil', eyes: 'big' });
+  $app.innerHTML = `<main class="page q-login"><div class="q-stage">${mon}</div><h1>每日目標怪獸</h1><p class="hint">${joining ? '朋友邀請你一起養怪獸！先註冊或登入' : '完成每天的目標，把怪獸養大'}</p>
+    <form class="card q-form" novalidate><div class="q-seg"><button type="button" data-r="1" aria-pressed="${reg}">註冊</button><button type="button" data-r="" aria-pressed="${!reg}">登入</button></div>
+      ${reg ? '<label class="field"><span>你的名字（好友會看到）</span><input id="l-name" maxlength="12" autocomplete="nickname"></label>' : ''}
+      <label class="field"><span>Email</span><input id="l-mail" type="email" autocomplete="email" autocapitalize="none"></label>
+      <label class="field"><span>密碼${reg ? '（至少 6 個字）' : ''}</span><input id="l-pass" type="password" autocomplete="${reg ? 'new' : 'current'}-password"></label>
+      ${reg ? '<p class="small muted">目前還不能自己用信箱重設密碼，請記好它。</p>' : ''}
+      <p class="form-error" role="alert" hidden></p><button class="btn game block" type="submit">${reg ? '開始養怪獸' : '登入'}</button></form></main>`;
+  const f = $('form'), er = $('.form-error');
+  f.onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return; const mail = $('#l-mail').value; reg = !!b.dataset.r; renderLogin(); $('#l-mail').value = mail; };
+  f.onsubmit = async e => {
+    e.preventDefault(); const mail = $('#l-mail').value.trim(), pass = $('#l-pass').value, name = $('#l-name')?.value.trim(), bad = t => { er.textContent = t; er.hidden = false; };
+    if (reg && !name) return bad('填一下你的名字'); if (!/^\S+@\S+\.\S+$/.test(mail)) return bad('Email 格式不對'); if (pass.length < 6) return bad('密碼至少 6 個字');
+    const b = $('[type=submit]'); b.disabled = true; b.textContent = '等一下…';
+    try { reg ? await C.signup(mail, pass, name) : await C.login(mail, pass); reg = false; if (/^#(join|design|$)/.test(location.hash)) history.replaceState(null, '', '#today'); route(); }
+    catch (x) { bad(C.errText(x)); b.disabled = false; b.textContent = reg ? '開始養怪獸' : '登入'; }
+  };
+}
+async function joinModal() {
+  const code = joining; setJoin(''); let d;
+  try { d = await C.getInvite(code); } catch (x) { setJoin(code); return toast(C.errText(x)); }
+  if (!d) return toast('這個邀請連結已經失效，請朋友再傳一次'); if (d.me) return toast('這是你自己的邀請連結，傳給朋友用的'); if (d.friend) return toast(`你和${d.name}已經是好友了`);
+  const m = modal(`<div class="q-stage">${monsterSVG({ ...DEFAULT_MONSTER, ...d.monster })}</div><h2>${esc(d.name)}想加你好友</h2><p class="small">成為好友後，你們會看到彼此的怪獸和每天的進度。設成私人的目標，內容不會被看到。</p><div class="modal-actions"><button class="btn ghost" data-close>先不要</button><button class="btn game" data-ok>成為好友</button></div>`);
+  $('[data-ok]', m.w).onclick = async () => { try { await C.acceptInvite(code); m.close(); toast(`你和${d.name}成為好友了！`); friendsAt = 0; if (location.hash === '#friends') route(); else location.hash = '#friends'; } catch (x) { toast(C.errText(x)); } };
+}
+
+function route(still) {
   document.querySelectorAll('.modal-wrap').forEach(x => x.remove());
-  const h = location.hash.slice(1) || 'today';
+  let h = location.hash.slice(1) || 'today';
+  if (C.enabled) {
+    if (h.startsWith('join-')) { setJoin(h.slice(5)); h = 'today'; history.replaceState(null, '', '#today'); }
+    if (!C.user) return renderLogin();
+    if (!M.S.monster.name) h = 'design'; else if (joining) joinModal(); // 新帳號先設計怪獸
+  }
   if (h.startsWith('goal-')) renderGoalForm(h === 'goal-new' ? null : h.slice(5));
   else if (h.startsWith('friend-')) renderFriend(h.slice(7));
-  else ({ goals: renderGoals, stats: () => renderStats(), monster: renderMonster, design: renderDesign, friends: renderFriends }[h] || (() => renderToday()))();
-  scrollTo(0, 0);
+  else ({ goals: renderGoals, stats: () => renderStats(), monster: renderMonster, design: renderDesign, friends: () => renderFriends() }[h] || (() => renderToday()))();
+  if (still !== true) scrollTo(0, 0);
 }
-M.load(); let shown = M.today();
-addEventListener('hashchange', route);
+let shown = M.today();
+addEventListener('hashchange', () => route());
 document.addEventListener('visibilitychange', () => { if (!document.hidden && M.today() !== shown) { shown = M.today(); wk0 = mo0 = pick = null; route(); } }); // 過了半夜再打開，換到新的一天
-route();
+// 雲端更新了：正在填表單、開著視窗或拖曳時不要重畫
+function refresh() {
+  const h = location.hash.slice(1) || 'today';
+  if (document.querySelector('.modal-wrap, .q-card.drag') || /^(goal-|design|friend)/.test(h)) return;
+  if (!M.S.monster.name) return route();
+  const y = scrollY; if (h === 'today') renderToday({ still: true }); else if (h === 'stats') renderStats(true); else { route(true); $('#main').classList.add('still'); } scrollTo(0, y);
+}
+if (C.enabled) {
+  C.init({ pulled: refresh, failed: toast }).then(() => { route(); if (C.user) C.sync(); })
+    .catch(() => { $app.innerHTML = '<main class="page"><div class="card q-none">載入失敗，請檢查網路再重新整理</div></main>'; });
+} else { M.load(); route(); }

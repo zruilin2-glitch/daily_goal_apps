@@ -115,3 +115,6 @@
 .chip.q-once { background: var(--p-blue); color: #fff; transform: rotate(-2deg); }
 .q-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .q-duo .btn { padding-inline: 8px; }
 .q-day em { position: absolute; top: 2px; right: 2px; font-size: 10px; font-style: normal; line-height: 1.4; z-index: 2; }
+/* 登入、帳號 */
+.q-login { max-width: 440px; } .q-login h1 { text-align: center; font-size: 32px; } .q-login .q-stage, .modal .q-stage { height: 180px; } .q-login .q-stage > .monster, .modal .q-stage > .monster { width: 170px; height: 170px; }
+.account { display: flex; flex-direction: column; gap: 8px; } .q-re { display: flex; gap: 10px; } .q-re input { flex: 1; } .q-re .btn { min-height: 46px; flex-shrink: 0; }

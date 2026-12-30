@@ -33,19 +33,29 @@ export const num = v => (Math.round(v * 10) / 10).toLocaleString('zh-TW');
 export const freqText = g => isOnce(g) ? '今天的臨時任務' : g.freq === 'daily' ? '每天' : g.freq === 'weekly' ? '每週累積' : `每週${g.days.length === 7 ? '每天' : g.days.map(d => WEEK[d]).join('、')}`;
 export const planText = g => g.unit ? `${num(g.total)}${g.unit}，分 ${g.times} 次` : `${g.times} 次`;
 
-const KEY = 'goal-monster-mvp-1';
+let KEY = 'goal-monster-mvp-1', send = () => {}; // send：雲端模式時，把每個變更交給 cloud.js
 export let S = null;
 export function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* 不能存也照常使用 */ } }
 export function load() {
   try { S = JSON.parse(localStorage.getItem(KEY)); } catch { S = null; }
   if (!S?.goals) { S = seed(); save(); }
 }
+// ── 雲端模式（cloud.js 會呼叫）──
+export let cloud = false;
+export function useCloud(id, fn) {
+  cloud = true; KEY = `goal-cloud-${id}`; send = (...op) => fn(op);
+  try { S = JSON.parse(localStorage.getItem(KEY)); } catch { S = null; } // 先用上次的資料，再等雲端更新
+  S ||= { goals: [], logs: [], owned: [], spent: 0, me: { name: '' }, monster: { ...DEFAULT_MONSTER }, premium: false, friends: null };
+}
+export function setCloudData(d) { S = { ...S, ...d, monster: { ...DEFAULT_MONSTER, ...d.monster } }; save(); }
+export function setFriends(L) { S.friends = L; save(); }
+export function leaveCloud() { try { localStorage.removeItem(KEY); } catch { /* 沒關係 */ } S = null; cloud = false; send = () => {}; }
 export function reset(empty = false) {
   S = seed();
   if (empty) Object.assign(S, { goals: [], logs: [], owned: [], spent: 0, monster: { ...DEFAULT_MONSTER, name: '小怪獸' } });
   save();
 }
-export const uid = () => Math.random().toString(36).slice(2, 10);
+export const uid = () => crypto.randomUUID();
 export const goalOf = id => S.goals.find(g => g.id === id);
 
 // 一筆紀錄：amt 是實際的量，f 是當下佔目標的比例（之後改目標不會影響過去）
@@ -54,29 +64,31 @@ export function progress(g, k = today()) {
   const L = logsOf(g, k), amt = L.reduce((a, l) => a + l.amt, 0), f = L.reduce((a, l) => a + l.f, 0);
   return { amt, f: Math.min(1, f), times: Math.floor(f * g.times + 1e-6), over: Math.max(0, Math.round((amt - g.total) * 100) / 100), done: f >= 1 - 1e-6, count: L.length };
 }
-export function addLog(g, amt, k = today()) { S.logs.push({ id: uid(), gid: g.id, date: k, ts: Date.now(), amt, f: amt / g.total }); save(); }
+export function addLog(g, amt, k = today()) { const l = { id: uid(), gid: g.id, date: k, ts: Date.now(), amt, f: amt / g.total }; S.logs.push(l); save(); send('logs', [l]); }
 export function undoLog(g, k = today()) {
   const L = logsOf(g, k); if (!L.length) return null;
   const last = L[L.length - 1]; removeLog(last.id); return last;
 }
-export function removeLog(id) { S.logs = S.logs.filter(l => l.id !== id); save(); }
+export function removeLog(id) { S.logs = S.logs.filter(l => l.id !== id); save(); send('delLog', id); }
 export function saveGoal(g) {
   const i = S.goals.findIndex(x => x.id === g.id);
+  const redo = [];
   if (i < 0) S.goals.push(g);
   else { // 改了量，這一期的比例跟著重算；以前的不動
     const p = periodOf(g, today());
     S.goals[i] = g;
-    for (const l of S.logs) if (l.gid === g.id && periodOf(g, l.date) === p) l.f = l.amt / g.total;
+    for (const l of S.logs) if (l.gid === g.id && periodOf(g, l.date) === p) { l.f = l.amt / g.total; redo.push(l); }
   }
-  save();
+  save(); send('goal', { ...g }); if (redo.length) send('logs', redo.map(l => ({ ...l })));
 }
 // 刪除：以後不再出現，過去的紀錄和經驗值留著
-export function dropGoal(id) { const g = goalOf(id); g.until = today(); save(); }
+export function dropGoal(id) { const g = goalOf(id); g.until = today(); save(); send('goal', { ...g }); }
 export const activeGoals = () => S.goals.filter(g => !g.until && !isOnce(g)); // 固定的目標
 export const goalsToday = () => S.goals.filter(g => !g.until && scheduled(g, today()));
 // 臨時任務：當天額外加的。做完有獎勵、算連續；沒做完不影響當天的達成狀況
-export function addOnceTask({ name, cat, times, visible }) { const g = { id: uid(), name, cat, freq: 'once', days: [], total: times, unit: '', times, visible, since: today() }; S.goals.push(g); save(); return g; }
-export function removeOnceTask(id) { S.goals = S.goals.filter(g => g.id !== id); S.logs = S.logs.filter(l => l.gid !== id); save(); }
+export function addOnceTask({ name, cat, times, visible }) { const g = { id: uid(), name, cat, freq: 'once', days: [], total: times, unit: '', times, visible, since: today() }; S.goals.push(g); save(); send('goal', { ...g }); return g; }
+export function removeOnceTask(id) { S.goals = S.goals.filter(g => g.id !== id); S.logs = S.logs.filter(l => l.gid !== id); save(); send('delGoal', id); }
+export function saveMonster(m) { S.monster = m; save(); send('monster', { ...m }); }
 export const extraDone = k => S.goals.filter(g => isOnce(g) && g.since === k && progress(g, k).done).length;
 
 // ── 獎勵：全部由紀錄算出來，撤銷就自動扣回 ──
@@ -108,7 +120,7 @@ export function featsFrom(cats) { const f = {}; for (const [k, n] of Object.entr
 export const sizeAt = l => { const k = 1.06 ** (l - 1); return { cm: 20 * k, kg: 30 * k }; };
 export const TITLES = [[1, '踏出第一步'], [30, '持之以恆'], [100, '習慣大師'], [365, '傳說怪獸王']];
 export const titleOf = n => [...TITLES].reverse().find(([x]) => n >= x)?.[1];
-export function buy(part, v) { S.spent += shopPrice(part, v); S.owned.push(shopItem(part, v)); save(); }
+export function buy(part, v) { S.spent += shopPrice(part, v); S.owned.push(shopItem(part, v)); save(); send('buy', shopItem(part, v)); }
 
 // ── 統計 ──
 // 某一天的「每日」目標完成幾個（每週累積和臨時任務不算進單日）
