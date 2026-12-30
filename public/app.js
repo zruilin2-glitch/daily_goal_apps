@@ -1,6 +1,6 @@
 // 每日目標怪獸：所有畫面。規則與資料在 model.js，怪獸繪圖在 monster.js（沿用「今天粗甚麼」v19）
 import * as M from './model.js';
-import { monsterSVG, shopPrice, shopItem, SHOP, bgClass, MONSTER_PARTS, OUTFIT_PARTS, OUTFIT_KEYS, PART_KEYS, DEFAULT_MONSTER, partOptions, isPremiumOption, colorCss, fmtSize } from './monster.js';
+import { monsterSVG, shopPrice, shopItem, SHOP, bgClass, MONSTER_PARTS, OUTFIT_PARTS, OUTFIT_KEYS, partKeys, DEFAULT_MONSTER, partOptions, isPremiumOption, colorCss, fmtSize } from './monster.js';
 
 const $app = document.getElementById('app');
 const $ = (s, r = document) => r.querySelector(s);
@@ -168,12 +168,10 @@ function amountModal(g) {
   m.w.addEventListener('click', e => { const q = e.target.closest('[data-v]'), d = e.target.closest('[data-del]');
     if (q) { inp.value = q.dataset.v; inp.focus(); } if (d) { m.close(); change(g, () => M.removeLog(d.dataset.del)); } });
 }
-const UNLOCK = { shape: 5, color: 8, tail: 10, effect: 15 };
-const LOCK_NAME = { shape: '超胖球、布丁等 5 種體型', color: '彩虹、銀河等 5 種漸層色', tail: '尾巴', effect: '光環、愛心等特效' };
 function levelUp(R) {
-  const un = Object.entries(UNLOCK).filter(([, l]) => l === R.level).map(([k]) => LOCK_NAME[k]), z = M.sizeAt(R.level), mo = M.S.monster;
+  const z = M.sizeAt(R.level), mo = M.S.monster;
   const m = modal(`<div role="dialog" aria-modal="true" aria-label="升級"><div class="big">升級！</div><div class="mon">${drawMon(mo, R.level, R.cats, mo.name)}</div>
-    <p>${esc(mo.name)}長到 Lv.${R.level} 了<br>${fmtSize(z.cm)} 公分，${fmtSize(z.kg)} 公斤${un.length ? `<br>解鎖：${un.join('、')}` : ''}</p><button class="btn game" data-close>太棒了</button></div>`, { cls: 'q-level' });
+    <p>${esc(mo.name)}長到 Lv.${R.level} 了<br>${fmtSize(z.cm)} 公分，${fmtSize(z.kg)} 公斤</p><button class="btn game" data-close>太棒了</button></div>`, { cls: 'q-level' });
   $('[data-close]', m.w).focus(); navigator.vibrate?.([40, 60, 80]);
 }
 
@@ -292,46 +290,45 @@ function sumView() {
 
 // ───────── 4. 我的怪獸 ─────────
 function renderMonster() {
-  const R = M.rewards(), m = M.S.monster, z = M.sizeAt(R.level), title = M.titleOf(R.total), nt = M.TITLES.find(([x]) => R.total < x), nl = Object.entries(UNLOCK).find(([, l]) => l > R.level);
+  const R = M.rewards(), m = M.S.monster, z = M.sizeAt(R.level), title = M.titleOf(R.total), nt = M.TITLES.find(([x]) => R.total < x);
   shell('我的怪獸', `<div class="q-stage${bgClass(m)}">${drawMon(m, R.level, R.cats, m.name)}</div>
     <section class="card"><div class="q-mhead"><h2>${esc(m.name)}</h2><span class="q-lv" style="font-size:22px">Lv.${R.level}</span></div>
       <p class="muted">${fmtSize(z.cm)} 公分，${fmtSize(z.kg)} 公斤 ${title ? `<span class="title-chip">${title}</span>` : ''}</p>
       <div style="margin:12px 0 4px" class="q-bar"><i style="width:${R.into / R.need * 100}%"></i></div><div class="q-line"><span>再 ${R.need - R.into} 經驗值升級</span><span>${R.into}／${R.need}</span></div>
       <hr><div class="q-line" style="font-size:15px;color:var(--text)"><span>今天拿到</span><b>${R.today.xp}／${M.RULE.capXp} 經驗，${R.today.coin}／${M.RULE.capCoin} ${COIN}</b></div></section>
     <a class="btn game block" href="#design">換造型和服飾</a>
-    <section class="card"><h3>成長變化</h3><p class="muted small">同一類目標達成 5 次會長出變化，20 次會升級。${nl ? `Lv.${nl[1]} 解鎖${LOCK_NAME[nl[0]]}。` : ''}${nt ? `再達成 ${nt[0] - R.total} 次得到「${nt[1]}」。` : ''}</p>
+    <section class="card"><h3>成長變化</h3><p class="muted small">同一類目標達成 5 次會長出變化，20 次會升級。${nt ? `再達成 ${nt[0] - R.total} 次得到「${nt[1]}」。` : ''}</p>
       <ul class="dex-grid q-dex">${Object.entries(M.CATS).map(([k, c]) => { const n = R.cats[k] || 0, lv = M.FEAT_AT.filter(x => n >= x).length; return `<li class="dex-cell ${n ? 'seen' : ''} lv${lv}"><i>${c.icon}</i><b>${c.label}</b><span>${n} 次</span><small>${lv ? c.change + (lv > 1 ? '（升級）' : '') : `再 ${5 - n} 次：${c.change}`}</small></li>`; }).join('')}</ul></section>
     <section class="card growth"><div class="growth-pair"><figure><div class="growth-pen">${drawMon({ ...m, bg: 'none' }, 1)}</div><figcaption><b>一開始</b><span>20 公分</span></figcaption></figure><span class="growth-arrow">→</span><figure><div class="growth-pen now${bgClass(m)}">${drawMon(m, R.level, R.cats)}</div><figcaption><b>現在</b><span>${fmtSize(z.cm)} 公分</span></figcaption></figure></div></section>`, { tab: 'monster' });
 }
 let dt = 'shape';
 const PART = k => MONSTER_PARTS[k] || OUTFIT_PARTS[k];
 function renderDesign() {
-  const m = { ...DEFAULT_MONSTER, ...M.S.monster }, lv = M.rewards().level;
-  const locked = (p, v) => isPremiumOption(p, v) && lv < UNLOCK[p] && M.S.monster[p] !== v, owns = (p, v) => !shopPrice(p, v) || M.S.owned.includes(shopItem(p, v));
-  shell('換造型和服飾', `<form class="card designer" novalidate><div id="d"></div>
+  const m = { ...DEFAULT_MONSTER, ...M.S.monster }, premium = M.S.premium !== false; // Premium 由主人決定，和等級無關（沿用 v19）
+  const owns = (p, v) => !shopPrice(p, v) || M.S.owned.includes(shopItem(p, v));
+  shell('換造型和服飾', `${premium ? '<div class="notice premium-notice"><b class="notice-h">PREMIUM 怪獸工作室</b><br><span>標 ★ 的是 Premium 專屬造型，服飾大家都能穿。</span></div>' : ''}<form class="card designer" novalidate><div id="d"></div>
     <label class="field"><span>怪獸的名字</span><input id="m-name" maxlength="12" autocomplete="off" value="${esc(m.name)}"></label><p class="form-error" role="alert" hidden></p>
     <button class="btn game block" type="submit">儲存造型</button><button class="link-btn" type="button" id="rnd">隨機來一隻</button></form>`, { tab: 'monster', back: '#monster' });
   const box = $('#d');
   const draw = (b = true) => {
-    const of = OUTFIT_KEYS.includes(dt), tabs = of ? OUTFIT_KEYS : PART_KEYS, sx = $('.part-tabs', box)?.scrollLeft || 0;
+    const of = OUTFIT_KEYS.includes(dt), tabs = of ? OUTFIT_KEYS : partKeys(premium), sx = $('.part-tabs', box)?.scrollLeft || 0;
     const th = v => dt === 'color' ? `<i class="swatch" style="background:${colorCss(v)}"></i>` : dt === 'bg' ? `<i class="bg-swatch${bgClass({ bg: v })}"></i>` : monsterSVG({ ...m, [dt]: v });
     box.innerHTML = `<div class="designer-stage${bgClass(m)}"><div class="designer-mon ${b ? 'boing' : ''}">${monsterSVG(m, { label: '預覽' })}</div></div>
       <div class="design-mode" role="group" aria-label="類別" style="margin:14px 0 10px"><button type="button" data-mode="shape" aria-pressed="${!of}">造型</button><button type="button" data-mode="hat" aria-pressed="${of}">服飾和商店</button></div>
-      <div class="part-tabs">${tabs.map(k => `<button type="button" class="part-tab" data-tab="${k}" aria-selected="${k === dt}">${PART(k).label}</button>`).join('')}</div>
+      <div class="part-tabs">${tabs.map(k => `<button type="button" class="part-tab" data-tab="${k}" aria-selected="${k === dt}">${PART(k).label}${MONSTER_PARTS[k]?.premium ? '<i class="star-tag" aria-label="Premium">★</i>' : ''}</button>`).join('')}</div>
       ${of ? `<div class="wallet-bar"><span>標價的用金幣買，買了永久擁有</span><span>${COIN} <b>${M.rewards().coins}</b></span></div>` : ''}
-      <div class="opts ${dt}" style="margin:6px 0 14px">${partOptions(dt, true).map(([v, l]) => { const lk = locked(dt, v), ow = owns(dt, v);
-        return `<button type="button" class="opt ${lk || !ow ? 'locked' : ''}" data-v="${v}" aria-pressed="${m[dt] === v}">${th(v)}<span>${l}</span>${lk ? `<i class="q-lock">Lv.${UNLOCK[dt]}</i>` : !ow ? `<i class="price-tag">${COIN}${shopPrice(dt, v)}</i>` : ''}</button>`; }).join('')}</div>`;
+      <div class="opts ${dt}" style="margin:6px 0 14px">${partOptions(dt, premium).map(([v, l]) => { const pm = isPremiumOption(dt, v), ow = owns(dt, v);
+        return `<button type="button" class="opt ${pm ? 'premium' : ''} ${ow ? '' : 'locked'}" data-v="${v}" aria-pressed="${m[dt] === v}">${th(v)}<span>${l}</span>${pm ? '<i class="star-tag" aria-label="Premium">★</i>' : !ow ? `<i class="price-tag">${COIN}${shopPrice(dt, v)}</i>` : ''}</button>`; }).join('')}</div>`;
     $('.part-tabs', box).scrollLeft = sx;
   };
   box.onclick = e => {
     const a = e.target.closest('[data-mode],[data-tab]'); if (a) { const s = a.dataset.tab ? `[data-tab="${a.dataset.tab}"]` : `[data-mode="${a.dataset.mode}"]`; dt = a.dataset.mode || a.dataset.tab; draw(false); $(s, box).focus({ preventScroll: true }); return; }
     const o = e.target.closest('.opt'); if (!o) return; const v = o.dataset.v, l = PART(dt).options[v], pr = shopPrice(dt, v);
-    if (locked(dt, v)) return toast(`${l}要到 Lv.${UNLOCK[dt]} 才解鎖，現在 Lv.${lv}`);
     if (!owns(dt, v)) { const c = M.rewards().coins; if (c < pr) return toast(`${l}要 ${pr} 枚，還差 ${pr - c} 枚`);
       return ask(`用 ${COIN}${pr} 買「${l}」？買完剩 ${c - pr} 枚。`, '買！', () => { M.buy(dt, v); m[dt] = v; draw(); $('.topbar-actions').innerHTML = coinChip(M.rewards().coins); toast(`買到${l}了！記得按儲存`); }); }
     m[dt] = v; draw(); $(`.opt[data-v="${v}"]`, box)?.focus({ preventScroll: true });
   };
-  $('#rnd').onclick = () => { for (const k of [...PART_KEYS, ...OUTFIT_KEYS]) { const o = partOptions(k, true).map(([v]) => v).filter(v => owns(k, v) && !locked(k, v)); m[k] = OUTFIT_KEYS.includes(k) && Math.random() < .5 ? 'none' : o[Math.floor(Math.random() * o.length)]; } draw(); scrollTo(0, 0); };
+  $('#rnd').onclick = () => { for (const k of [...partKeys(premium), ...OUTFIT_KEYS]) { const o = partOptions(k, premium).map(([v]) => v).filter(v => owns(k, v)); m[k] = (OUTFIT_KEYS.includes(k) || MONSTER_PARTS[k]?.premium) && Math.random() < .5 ? 'none' : o[Math.floor(Math.random() * o.length)]; } draw(); scrollTo(0, 0); };
   $('form').onsubmit = e => { e.preventDefault(); m.name = $('#m-name').value.trim(); if (!m.name) { const x = $('.form-error'); x.textContent = '幫怪獸取個名字'; x.hidden = false; $('#m-name').focus(); return; } M.S.monster = m; M.save(); toast('造型更新了'); location.hash = '#monster'; };
   draw(false);
 }
@@ -340,7 +337,7 @@ function renderDesign() {
 const fday = f => { const d = f.goals.filter(([g]) => !M.isWeekly(g) && !M.isOnce(g)); return [d.filter(([g, n]) => n >= g.times).length, d.length]; };
 function renderFriends() {
   shell('好友狀況', `${M.S.friends.map(f => { const [d, n] = fday(f); return `<a class="card q-friend" href="#friend-${f.id}"><div class="q-pen${bgClass(f.monster)}">${drawMon(f.monster, f.level, f.cats, f.monster.name)}</div>
-      <div class="q-hero-info"><b>${esc(f.who)}<small>Lv.${f.level}</small></b><span class="muted small">${esc(f.monster.name)}，連續 ${f.streak} 天</span><div class="q-bar"><i style="width:${n ? d / n * 100 : 0}%"></i></div><span class="small"><b>今天達成 ${d}／${n}</b></span></div></a>`; }).join('')}
+      <div class="q-hero-info"><b>${esc(f.who)}<small>Lv.${f.level}</small>${f.premium ? '<i class="star-tag" aria-label="Premium">★</i>' : ''}</b><span class="muted small">${esc(f.monster.name)}，連續 ${f.streak} 天</span><div class="q-bar"><i style="width:${n ? d / n * 100 : 0}%"></i></div><span class="small"><b>今天達成 ${d}／${n}</b></span></div></a>`; }).join('')}
     <a class="card q-set" href="#friend-me"><span class="q-ic">👀</span><span class="q-main"><b>好友看到的我</b><small>確認私人目標有沒有藏好</small></span></a>
     <button class="btn ghost block" id="inv">邀請好友</button>`, { tab: 'friends' });
   $('#inv').onclick = () => toast('邀請連結要等接上帳號後才能用，現在是示範好友');
@@ -352,7 +349,9 @@ function renderFriend(id) {
   shell(f.who, `<div class="q-stage${bgClass(f.monster)}">${drawMon(f.monster, f.level, f.cats, f.monster.name)}</div>
     <section class="card"><div class="q-mhead"><h2>${esc(f.monster.name)}</h2><span class="q-lv" style="font-size:22px">Lv.${f.level}</span></div><p class="muted">連續達成 ${f.streak} 天</p>
       <div class="q-wk" style="margin-top:12px" role="img" aria-label="最近七天達成狀況">${f.week.map((w0, i) => { const [dn, tn] = fday(f), w = i === 6 && tn ? dn / tn : w0; const k = M.addDays(t, i - 6); return `<div><small>${M.WEEK[M.dow(k)]}</small><div class="q-dot ${w >= 1 ? 'full' : ''}" style="--w:${w * 100}%">${w >= 1 ? '✓' : ''}</div></div>`; }).join('')}</div></section>
-    <section class="card"><h3>進行中的目標</h3>${f.goals.map(([g, n], i) => `<div class="q-fg"><span class="q-ic">${g.visible ? M.catOf(g.cat).icon : '🔒'}</span><div class="q-main"><b>${g.visible ? esc(g.name) : '私人目標'}</b>${segs(g, n / g.times)}<div class="q-meta"><span>${g.visible ? `${M.freqText(g)}${g.unit ? `，${M.num(g.total)}${esc(g.unit)}` : ''}` : ''}</span><b>${n}／${g.times} 次</b></div></div>${g.visible && !me ? `<button class="btn small ghost" data-i="${i}">沿用</button>` : ''}</div>`).join('') || '<p class="muted">沒有目標</p>'}</section>`, { tab: 'friends', back: '#friends' });
+    <section class="card"><h3>進行中的目標</h3>${f.goals.map(([g, n], i) => `<div class="q-fg"><span class="q-ic">${g.visible ? M.catOf(g.cat).icon : '🔒'}</span><div class="q-main"><b>${g.visible ? esc(g.name) : '私人目標'}</b>${segs(g, n / g.times)}<div class="q-meta"><span>${g.visible ? `${M.freqText(g)}${g.unit ? `，${M.num(g.total)}${esc(g.unit)}` : ''}` : ''}</span><b>${n}／${g.times} 次</b></div></div>${g.visible && !me ? `<button class="btn small ghost" data-i="${i}">沿用</button>` : ''}</div>`).join('') || '<p class="muted">沒有目標</p>'}</section>
+    ${me ? '' : `<section class="card toggles"><label class="toggle"><div><b>送他 Premium <span class="star-tag">★</span></b><small>可以用更多體型、漸層色、尾巴和特效</small></div><input type="checkbox" id="prem" ${f.premium ? 'checked' : ''}><span class="switch"></span></label></section>`}`, { tab: 'friends', back: '#friends' });
+  $('#prem')?.addEventListener('change', e => { f.premium = e.target.checked; M.save(); toast(f.premium ? `送 ${f.who} Premium 了` : `收回 ${f.who} 的 Premium 了`); });
   $('#main').onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; const { name, cat, freq, days, total, unit, times } = f.goals[b.dataset.i][0]; draft = { name, cat, freq, days, total, unit, times, from: f.who }; location.hash = '#goal-new'; };
 }
 

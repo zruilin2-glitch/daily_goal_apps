@@ -97,7 +97,7 @@
 .q-stage { height: 250px; border: 3px solid var(--ink); border-radius: 16px; box-shadow: var(--stk); background: var(--halftone), var(--p-blue); display: grid; place-items: center; overflow: hidden; } .q-stage > .monster { width: 230px; height: 230px; }
 .q-mhead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; } .q-mhead h2 { font-size: 26px; }
 .q-dex { grid-template-columns: repeat(3, minmax(0, 1fr)); } .dex-cell small { font-size: 12px; color: inherit; opacity: .8; } .dex-cell { opacity: 1; } .dex-cell.lv2 { color: var(--p-ink); }
-.designer { padding: 12px; } .designer .btn.game { animation: none; } .q-lock { position: absolute; top: 4px; right: 4px; font-size: 11px; font-weight: 900; font-style: normal; background: var(--p-ink); color: var(--p-sun); border-radius: 99px; padding: 1px 7px; }
+.designer { padding: 12px; } .designer .btn.game { animation: none; }
 .q-friend { display: flex; gap: 12px; align-items: center; padding: 10px; color: var(--text); } .q-friend .q-pen { width: 92px; height: 92px; }
 .q-fg { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-top: 2px dashed var(--line); } .q-fg:first-of-type { border-top: 0; } .q-fg .btn { flex-shrink: 0; }
 .foot { text-align: center; font-size: 13px; display: flex; flex-direction: column; gap: 4px; align-items: center; } .foot .link-btn { align-self: center; color: var(--text); text-decoration: underline; font-weight: 700; min-height: 44px; }

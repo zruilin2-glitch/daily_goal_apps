@@ -159,10 +159,10 @@ function seed() {
   }
   put(goals[0], t, 1000, 0); put(goals[2], t, 1, 0); put(goals[1], t, 20, 1);
   return {
-    goals, logs, spent: 45, owned: ['hat:chef', 'bg:sakura'], hinted: false,
+    goals, logs, premium: true, spent: 45, owned: ['hat:chef', 'bg:sakura'], hinted: false,
     monster: { ...DEFAULT_MONSTER, name: '嚕嚕', shape: 'ball', color: 'strawberry', eyes: 'big', mouth: 'fang', horns: 'devil', ears: 'none', pattern: 'spots', bg: 'sakura' },
     friends: [
-      { id: 'an', who: '小安', level: 17, streak: 12, week: [1, 1, .7, 1, 1, .5, 1], cats: { water: 22, read: 8, sleep: 6 }, monster: { ...DEFAULT_MONSTER, name: '波波', shape: 'drop', color: 'sky', eyes: 'two', mouth: 'smile', ears: 'cat', neck: 'scarf' },
+      { id: 'an', who: '小安', premium: true, level: 17, streak: 12, week: [1, 1, .7, 1, 1, .5, 1], cats: { water: 22, read: 8, sleep: 6 }, monster: { ...DEFAULT_MONSTER, name: '波波', shape: 'drop', color: 'sky', eyes: 'two', mouth: 'smile', ears: 'cat', neck: 'scarf' },
         goals: [[G('a1', '喝水', 'water', 'daily', 1800, 'cc', 6), 6], [G('a2', '背 20 個單字', 'read', 'daily', 20, '個', 2), 2], [G('a3', '11 點半前睡', 'sleep', 'daily', 1, '', 1), 0], [G('a4', '瑜珈', 'sport', 'weekly', 2, '', 2), 1]] },
       { id: 'zhe', who: '阿哲', level: 23, streak: 31, week: [1, 1, 1, 1, 1, 1, .5], cats: { sport: 34, eat: 12 }, monster: { ...DEFAULT_MONSTER, name: '鐵牛', shape: 'square', color: 'orange', eyes: 'angry', mouth: 'teeth', horns: 'bull', hat: 'cap', bg: 'beach' },
         goals: [[G('z1', '走路', 'sport', 'daily', 8000, '步', 4), 3], [G('z2', '重訓', 'sport', 'days', 1, '', 1, { days: [0, 2, 4] }), 1], [G('z3', '', 'life', 'daily', 2, '', 2, { visible: false }), 1]] },
