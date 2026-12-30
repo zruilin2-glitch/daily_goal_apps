@@ -252,7 +252,7 @@ begin
       from (select t - i as day from generate_series(0, 6) i) q) d;
     select coalesce(jsonb_agg(jsonb_build_object(
         'visible', g.visible, 'freq', g.freq, 'times', g.times,
-        'done', least(g.times, floor(p.f * g.times + 0.000001)),
+        'done', floor(p.f * g.times + 0.000001), -- 超額會大於 times
         'name', case when g.visible then g.name else '' end, 'cat', case when g.visible then g.cat else 'life' end,
         'days', case when g.visible then to_jsonb(g.days) else '[]' end, 'total', case when g.visible then g.total else g.times end,
         'unit', case when g.visible then g.unit else '' end) order by g.created_at), '[]') into gs

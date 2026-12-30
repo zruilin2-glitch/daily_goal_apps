@@ -66,9 +66,9 @@ function row(g, fresh) {
     <div class="q-under add" aria-hidden="true">＋${esc(stepText(g))}</div><div class="q-under sub" aria-hidden="true">撤銷一次</div>
     <div class="q-card" role="button" tabindex="0" aria-label="${esc(g.name)}，${p.times}／${g.times} 次${p.done ? '，已達成' : ''}。點兩下輸入實際量，右方向鍵完成一次，左方向鍵撤銷">
       <span class="q-ic" aria-hidden="true">${M.catOf(g.cat).icon}</span>
-      <div class="q-main"><div class="q-name"><b>${esc(g.name)}</b>${M.isWeekly(g) ? '<span class="chip">每週</span>' : M.isOnce(g) ? '<span class="chip q-once">臨時</span>' : ''}</div>${segs(g, p.f)}
-        <div class="q-meta">${amtText(g, p)}<b>${p.times}／${g.times} 次</b></div></div>
-      ${p.done ? '<span class="q-stamp">達成</span>' : `<button class="q-plus" type="button" aria-label="${esc(g.name)} 完成一次">＋</button>`}
+      <div class="q-main"><div class="q-name"><b>${esc(g.name)}</b>${M.isWeekly(g) ? '<span class="chip">每週</span>' : M.isOnce(g) ? '<span class="chip q-once">臨時</span>' : ''}${p.done ? '<span class="q-stamp">達成</span>' : ''}</div>${segs(g, p.f)}
+        <div class="q-meta">${amtText(g, p)}<b>${p.times}／${g.times} 次</b></div>${p.over ? `<div class="q-over">超額 ＋${M.num(p.over)}${esc(g.unit || '次')}</div>` : ''}</div>
+      <button class="q-plus" type="button" aria-label="${esc(g.name)} ${p.done ? '再加一次' : '完成一次'}">＋</button>
     </div></li>`;
 }
 function renderToday({ still = false, fresh = null } = {}) {
@@ -117,10 +117,11 @@ function change(g, fn) {
   const y = scrollY; renderToday({ still: true, fresh: now !== was ? g.id : null }); scrollTo(0, y);
   const pen = $('.q-pen'), dx = b.xp - a.xp, dc = b.coins - a.coins;
   if (now && !was) { pen.classList.add('yum'); navigator.vibrate?.(30); toast(dx ? `${g.name}達成！+${dx} 經驗 +${dc}${COIN}` : `${g.name}達成！今天的經驗值已經拿滿了`); }
+  else if (now && M.progress(g).over) toast(`${g.name}超額 ＋${M.num(M.progress(g).over)}${g.unit || '次'}`);
   if (dx || dc) pen.insertAdjacentHTML('beforeend', `<span class="q-pop">${dx > 0 ? '+' : '−'}${Math.abs(dx)} 經驗 ${dc ? `${dc > 0 ? '+' : '−'}${Math.abs(dc)}${COIN}` : ''}</span>`);
   if (b.level > a.level) setTimeout(() => levelUp(b), 900);
 }
-const addOnce = g => { if (M.progress(g).done) return toast('已經達成了！想記更多，點兩下輸入'); change(g, () => M.addLog(g, M.stepOf(g))); };
+const addOnce = g => { change(g, () => M.addLog(g, M.stepOf(g))); };
 const undo = g => { if (!M.logsOf(g, M.today()).length) return toast('還沒有紀錄可以撤銷'); let l; change(g, () => { l = M.undoLog(g); }); toast(`撤銷了 ${g.unit ? M.num(l.amt) + g.unit : '1 次'}`); };
 function bindRow(li) {
   const g = M.goalOf(li.dataset.id), c = $('.q-card', li); let x0, y0, dx = 0, on = false, axis = '', lastTap = 0;
@@ -171,7 +172,7 @@ function amountModal(g) {
 function levelUp(R) {
   const z = M.sizeAt(R.level), mo = M.S.monster;
   const m = modal(`<div role="dialog" aria-modal="true" aria-label="升級"><div class="big">升級！</div><div class="mon">${drawMon(mo, R.level, R.cats, mo.name)}</div>
-    <p>${esc(mo.name)}長到 Lv.${R.level} 了<br>${fmtSize(z.cm)} 公分，${fmtSize(z.kg)} 公斤</p><button class="btn game" data-close>太棒了</button></div>`, { cls: 'q-level' });
+    <p>${esc(mo.name)}長到 Lv.${R.level} 了<br>${fmtSize(z.cm)} 公分，${fmtSize(z.kg)} 公斤<br>升級獎勵 ＋${M.RULE.levelCoin}${COIN}</p><button class="btn game" data-close>太棒了</button></div>`, { cls: 'q-level' });
   $('[data-close]', m.w).focus(); navigator.vibrate?.([40, 60, 80]);
 }
 
@@ -297,7 +298,7 @@ function renderMonster() {
       <div style="margin:12px 0 4px" class="q-bar"><i style="width:${R.into / R.need * 100}%"></i></div><div class="q-line"><span>再 ${R.need - R.into} 經驗值升級</span><span>${R.into}／${R.need}</span></div>
       <hr><div class="q-line" style="font-size:15px;color:var(--text)"><span>今天拿到</span><b>${R.today.xp}／${M.RULE.capXp} 經驗，${R.today.coin}／${M.RULE.capCoin} ${COIN}</b></div></section>
     <a class="btn game block" href="#design">換造型和服飾</a>
-    <section class="card"><h3>成長變化</h3><p class="muted small">同一類目標達成 5 次會長出變化，20 次會升級。${nt ? `再達成 ${nt[0] - R.total} 次得到「${nt[1]}」。` : ''}</p>
+    <section class="card"><h3>成長變化</h3><p class="muted small">同一類目標達成 5 次會長出變化，20 次會升級。每升一級送 ${M.RULE.levelCoin} 金幣。${nt ? `再達成 ${nt[0] - R.total} 次得到「${nt[1]}」。` : ''}</p>
       <ul class="dex-grid q-dex">${Object.entries(M.CATS).map(([k, c]) => { const n = R.cats[k] || 0, lv = M.FEAT_AT.filter(x => n >= x).length; return `<li class="dex-cell ${n ? 'seen' : ''} lv${lv}"><i>${c.icon}</i><b>${c.label}</b><span>${n} 次</span><small>${lv ? c.change + (lv > 1 ? '（升級）' : '') : `再 ${5 - n} 次：${c.change}`}</small></li>`; }).join('')}</ul></section>
     <section class="card growth"><div class="growth-pair"><figure><div class="growth-pen">${drawMon({ ...m, bg: 'none' }, 1)}</div><figcaption><b>一開始</b><span>20 公分</span></figcaption></figure><span class="growth-arrow">→</span><figure><div class="growth-pen now${bgClass(m)}">${drawMon(m, R.level, R.cats)}</div><figcaption><b>現在</b><span>${fmtSize(z.cm)} 公分</span></figcaption></figure></div></section>`, { tab: 'monster' });
 }

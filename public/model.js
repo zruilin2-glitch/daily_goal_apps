@@ -52,7 +52,7 @@ export const goalOf = id => S.goals.find(g => g.id === id);
 export const logsOf = (g, k) => { const p = periodOf(g, k); return S.logs.filter(l => l.gid === g.id && periodOf(g, l.date) === p); };
 export function progress(g, k = today()) {
   const L = logsOf(g, k), amt = L.reduce((a, l) => a + l.amt, 0), f = L.reduce((a, l) => a + l.f, 0);
-  return { amt, f: Math.min(1, f), times: Math.min(g.times, Math.floor(f * g.times + 1e-6)), done: f >= 1 - 1e-6, count: L.length };
+  return { amt, f: Math.min(1, f), times: Math.floor(f * g.times + 1e-6), over: Math.max(0, Math.round((amt - g.total) * 100) / 100), done: f >= 1 - 1e-6, count: L.length };
 }
 export function addLog(g, amt, k = today()) { S.logs.push({ id: uid(), gid: g.id, date: k, ts: Date.now(), amt, f: amt / g.total }); save(); }
 export function undoLog(g, k = today()) {
@@ -80,7 +80,7 @@ export function removeOnceTask(id) { S.goals = S.goals.filter(g => g.id !== id);
 export const extraDone = k => S.goals.filter(g => isOnce(g) && g.since === k && progress(g, k).done).length;
 
 // ── 獎勵：全部由紀錄算出來，撤銷就自動扣回 ──
-export const RULE = { daily: { xp: 10, coin: 1 }, weekly: { xp: 30, coin: 3 }, capXp: 60, capCoin: 6 };
+export const RULE = { daily: { xp: 10, coin: 1 }, weekly: { xp: 30, coin: 3 }, capXp: 60, capCoin: 6, levelCoin: 5 };
 export function completions() {
   const sum = {}, out = [], byId = Object.fromEntries(S.goals.map(g => [g.id, g]));
   for (const l of [...S.logs].sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.ts - b.ts)) {
@@ -101,7 +101,8 @@ export function rewards() {
     d.xp += x; d.coin += c; xp += x; earned += c;
     cats[g.cat] = (cats[g.cat] || 0) + 1;
   }
-  return { xp, coins: earned - S.spent, cats, total: list.length, today: day[today()] || { xp: 0, coin: 0 }, ...levelFrom(xp) };
+  const lv = levelFrom(xp); // 每升一級送金幣；降級就跟著扣回
+  return { xp, coins: earned + RULE.levelCoin * (lv.level - 1) - S.spent, cats, total: list.length, today: day[today()] || { xp: 0, coin: 0 }, ...lv };
 }
 export function featsFrom(cats) { const f = {}; for (const [k, n] of Object.entries(cats)) f[catOf(k).feat] = FEAT_AT.filter(x => n >= x).length; return f; }
 export const sizeAt = l => { const k = 1.06 ** (l - 1); return { cm: 20 * k, kg: 30 * k }; };

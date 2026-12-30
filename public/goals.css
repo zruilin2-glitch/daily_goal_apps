@@ -41,7 +41,8 @@
 .q-plus { flex-shrink: 0; width: 44px; height: 44px; border-radius: 50%; border: 2.5px solid var(--ink); background: var(--p-sun); color: var(--p-ink); font: 900 24px/1 var(--display); cursor: pointer; box-shadow: 2px 2px 0 var(--ink); padding: 0; }
 .q-plus:active { transform: translate(2px, 2px); box-shadow: none; }
 .q-row.done .q-card { background: color-mix(in srgb, var(--p-sun) 38%, var(--surface)); } .q-row.done .q-segs i { --w: 100% !important; }
-.q-stamp { flex-shrink: 0; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: var(--p-red); color: #fff; border: 2.5px solid var(--ink); font-size: 14px; font-weight: 900; transform: rotate(-12deg); }
+.q-stamp { flex-shrink: 0; background: var(--p-red); color: #fff; border: 2.5px solid var(--ink); border-radius: 99px; padding: 0 9px; font-size: 13px; line-height: 21px; font-weight: 900; transform: rotate(-6deg); }
+.q-over { align-self: flex-start; font-size: 13px; font-weight: 900; color: #fff; background: var(--p-blue); border: 2px solid var(--ink); border-radius: 8px; padding: 0 8px; }
 .q-row.fresh { animation: q-fresh .5s cubic-bezier(.3, 1.6, .5, 1); } .q-row.fresh .q-stamp { animation: q-slam .4s .15s both cubic-bezier(.3, 1.5, .5, 1); }
 @keyframes q-fresh { from { opacity: 0; transform: translateY(-24px) scale(.94); } } @keyframes q-slam { from { opacity: 0; transform: scale(2.6) rotate(20deg); } }
 .q-none { text-align: center; font-weight: 700; padding: 18px 12px; }
