@@ -1,0 +1,8 @@
+# Netlify：沒有 build 步驟，直接發佈 public 資料夾
+[build]
+  publish = "public"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
