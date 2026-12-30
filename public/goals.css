@@ -107,3 +107,10 @@
 /* 深色模式：月曆的黃色調暗，日期才看得清楚 */
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .q-day { --p-sun: #8a6d14; } }
 :root[data-theme="dark"] .q-day { --p-sun: #8a6d14; }
+/* 臨時任務 */
+.sec-h:has(.q-add) { align-items: center; } .sec-h h2 span { margin-left: 4px; }
+.q-add { background: var(--p-blue); color: #fff; font-weight: 900; box-shadow: 2px 2px 0 var(--ink); } .q-add:active { transform: translate(2px, 2px); box-shadow: none; }
+.q-sum { color: var(--text); font-weight: 700; font-size: 14px; justify-content: flex-start; flex-wrap: wrap; gap: 0 12px; } .q-sum span { white-space: nowrap; }
+.chip.q-once { background: var(--p-blue); color: #fff; transform: rotate(-2deg); }
+.q-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .q-duo .btn { padding-inline: 8px; }
+.q-day em { position: absolute; top: 2px; right: 2px; font-size: 10px; font-style: normal; line-height: 1.4; z-index: 2; }

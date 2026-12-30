@@ -58,7 +58,7 @@ function segs(g, f) {
   if (g.times > 12) return `<div class="q-bar"><i style="width:${f * 100}%"></i></div>`;
   return `<div class="q-segs" aria-hidden="true">${Array.from({ length: g.times }, (_, i) => `<i style="--w:${Math.round(Math.max(0, Math.min(1, f * g.times - i)) * 100)}%"></i>`).join('')}</div>`;
 }
-const amtText = (g, p) => g.unit ? `<span>${M.num(p.amt)}／${M.num(g.total)}${esc(g.unit)}</span>` : `<span>${g.freq === 'weekly' ? '這週累積' : '今天'}</span>`;
+const amtText = (g, p) => g.unit ? `<span>${M.num(p.amt)}／${M.num(g.total)}${esc(g.unit)}</span>` : `<span>${g.freq === 'weekly' ? '這週累積' : M.isOnce(g) ? '今天額外加的' : '今天'}</span>`;
 const stepText = g => g.unit ? `${M.num(M.stepOf(g))}${g.unit}` : '1 次';
 function row(g, fresh) {
   const p = M.progress(g);
@@ -66,28 +66,49 @@ function row(g, fresh) {
     <div class="q-under add" aria-hidden="true">＋${esc(stepText(g))}</div><div class="q-under sub" aria-hidden="true">撤銷一次</div>
     <div class="q-card" role="button" tabindex="0" aria-label="${esc(g.name)}，${p.times}／${g.times} 次${p.done ? '，已達成' : ''}。點兩下輸入實際量，右方向鍵完成一次，左方向鍵撤銷">
       <span class="q-ic" aria-hidden="true">${M.catOf(g.cat).icon}</span>
-      <div class="q-main"><div class="q-name"><b>${esc(g.name)}</b>${M.isWeekly(g) ? '<span class="chip">每週</span>' : ''}</div>${segs(g, p.f)}
+      <div class="q-main"><div class="q-name"><b>${esc(g.name)}</b>${M.isWeekly(g) ? '<span class="chip">每週</span>' : M.isOnce(g) ? '<span class="chip q-once">臨時</span>' : ''}</div>${segs(g, p.f)}
         <div class="q-meta">${amtText(g, p)}<b>${p.times}／${g.times} 次</b></div></div>
       ${p.done ? '<span class="q-stamp">達成</span>' : `<button class="q-plus" type="button" aria-label="${esc(g.name)} 完成一次">＋</button>`}
     </div></li>`;
 }
 function renderToday({ still = false, fresh = null } = {}) {
-  const t = M.today(), list = M.activeGoals().filter(g => M.scheduled(g, t)), R = M.rewards(), m = M.S.monster, st = M.dayStat(t);
+  const t = M.today(), list = M.goalsToday(), extra = M.extraDone(t), R = M.rewards(), m = M.S.monster, st = M.dayStat(t);
   const todo = list.filter(g => !M.progress(g).done), done = list.filter(g => M.progress(g).done);
   const wk = list.filter(M.isWeekly);
   shell('今日目標', `
     <a class="card q-hero" href="#monster"><div class="q-pen${bgClass(m)}">${drawMon(m, R.level, R.cats, m.name)}</div>
       <div class="q-hero-info"><b>${esc(m.name)}<small>Lv.${R.level}</small></b>
         <div><div class="q-bar" role="img" aria-label="經驗值 ${R.into}／${R.need}"><i style="width:${R.into / R.need * 100}%"></i></div><div class="q-line"><span>經驗值</span><span>${R.into}／${R.need}</span></div></div>
-        <div class="q-line" style="color:var(--text);font-weight:700;font-size:14px;justify-content:flex-start;gap:14px"><span>今天 ${st.done}／${st.total}</span>${wk.length ? `<span>每週 ${wk.filter(g => M.progress(g).done).length}／${wk.length}</span>` : ''}</div></div></a>
+        <div class="q-line q-sum"><span>今天 ${st.done}／${st.total}</span>${wk.length ? `<span>每週 ${wk.filter(g => M.progress(g).done).length}／${wk.length}</span>` : ''}${extra ? `<span>臨時 ＋${extra}</span>` : ''}</div></div></a>
     ${list.length ? '<p class="hint">右滑完成一次，左滑撤銷，點兩下輸入實際的量</p>' : ''}
-    <div class="sec-h"><h2>未達成</h2><span>${todo.length} 個</span></div>
+    <div class="sec-h"><h2>未達成 <span>${todo.length} 個</span></h2><button class="q-pill q-add" type="button" id="once">＋ 臨時任務</button></div>
     ${todo.length ? `<ul class="q-list">${todo.map(g => row(g, fresh)).join('')}</ul>` : `<div class="card q-none">${list.length ? '全部達成了！' + esc(m.name) + '吃得好飽。' : `還沒有目標。<br><br><a class="btn game" href="#goal-new">新增第一個目標</a>`}</div>`}
     ${done.length ? `<div class="sec-h"><h2>已達成</h2><span>${done.length} 個</span></div><ul class="q-list">${done.map(g => row(g, fresh)).join('')}</ul>` : ''}
     <div class="foot"><span>MVP 示範版：資料只存在這個瀏覽器，好友是示範資料</span><button class="link-btn" id="reset">清空，從我自己的目標開始</button></div>`,
   { tab: 'today', sub: dateText(t), still });
   $('#reset').onclick = () => ask('清掉示範的目標、紀錄和怪獸，從零開始？', '從零開始', () => { M.reset(true); location.hash = '#design'; toast('清好了，先設計你的怪獸'); });
+  $('#once').onclick = onceModal;
   document.querySelectorAll('.q-row').forEach(bindRow);
+}
+// 臨時任務：當天額外加的，可以先加進來，也可以直接記成做完了
+function onceModal() {
+  const m = modal(`<h2>今天的臨時任務</h2><form class="q-form" novalidate>
+    <label class="field"><span>做什麼</span><input id="o-name" maxlength="20" autocomplete="off" placeholder="例如：整理衣櫃"></label>
+    <fieldset class="cuisine-field"><legend>類型</legend><div class="cuisine-opts">${Object.entries(M.CATS).map(([k, c]) => `<label class="cuisine-opt"><input type="radio" name="ocat" value="${k}" ${k === 'life' ? 'checked' : ''}><span><i>${c.icon}</i>${c.label}</span></label>`).join('')}</div></fieldset>
+    <fieldset><legend>分幾次完成</legend><div class="q-step"><button type="button" class="q-plus" data-s="-1" aria-label="減少">−</button><b id="o-times" aria-live="polite">1</b><button type="button" class="q-plus" data-s="1" aria-label="增加">＋</button></div></fieldset>
+    <label class="toggle"><div><b>好友看得到內容</b></div><input type="checkbox" id="o-vis" checked><span class="switch"></span></label>
+    <p class="form-error" role="alert" hidden></p>
+    <div class="q-duo"><button class="btn ghost" type="button" data-did>已經做完了</button><button class="btn game" type="submit">加到今天</button></div></form>
+    <button class="link-btn" type="button" data-close style="align-self:center">取消</button>`);
+  let times = 1; const f = $('form', m.w), inp = $('#o-name', m.w); inp.focus(); inp.oninput = () => { $('.form-error', m.w).hidden = true; };
+  f.addEventListener('click', e => { const s = e.target.closest('[data-s]'); if (s) { times = Math.max(1, Math.min(50, times + +s.dataset.s)); $('#o-times', m.w).textContent = times; } });
+  const go = did => {
+    const name = inp.value.trim(); if (!name) { const er = $('.form-error', m.w); er.textContent = '寫一下要做什麼'; er.hidden = false; return inp.focus(); }
+    const g = M.addOnceTask({ name, cat: f.ocat.value, times, visible: $('#o-vis', m.w).checked }); m.close();
+    if (did) return change(g, () => M.addLog(g, g.total));
+    const y = scrollY; renderToday({ still: true, fresh: g.id }); scrollTo(0, y); toast(`「${name}」加到今天了`);
+  };
+  f.onsubmit = e => { e.preventDefault(); go(false); }; $('[data-did]', m.w).onclick = () => go(true);
 }
 // 加一次、輸入實際量、撤銷都走這裡：算出獎勵差額，再播動畫
 function change(g, fn) {
@@ -138,7 +159,9 @@ function amountModal(g) {
     <div class="q-quick">${quick.map(v => `<button class="q-pill" type="button" data-v="${v}">${v === Math.round(left * 10) / 10 ? '補滿 ' : ''}${M.num(v)}${esc(u)}</button>`).join('')}</div>
     <p class="form-error" role="alert" hidden></p>
     ${logs.length ? `<div><b class="small">${M.isWeekly(g) ? '這週' : '今天'}的紀錄</b><ul class="q-logs">${logs.map(l => `<li><span>${M.isWeekly(g) ? `週${M.WEEK[M.dow(l.date)]} ` : ''}${new Date(l.ts).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })}　${M.num(l.amt)}${esc(u)}</span><button class="q-x" data-del="${l.id}">刪除</button></li>`).join('')}</ul></div>` : ''}
-    <div class="modal-actions"><button class="btn ghost" data-close>取消</button><button class="btn game" data-ok>記下來</button></div>`);
+    <div class="modal-actions"><button class="btn ghost" data-close>取消</button><button class="btn game" data-ok>記下來</button></div>
+    ${M.isOnce(g) ? '<button class="link-btn danger" type="button" data-drop style="align-self:center">刪除這個臨時任務</button>' : ''}`);
+  const drop = $('[data-drop]', m.w); if (drop) drop.onclick = () => { m.close(); ask(`刪除「${g.name}」？今天的紀錄和經驗值也會一起拿掉。`, '刪除', () => { M.removeOnceTask(g.id); const y = scrollY; renderToday({ still: true }); scrollTo(0, y); toast('刪除了'); }, true); };
   const inp = $('#amt', m.w); inp.focus();
   const ok = v => { const e = $('.form-error', m.w); if (!(v > 0) || v > g.total * 100) { e.textContent = v > 0 ? '這個數字太大了，再確認一下' : '請輸入大於 0 的數字'; e.hidden = false; inp.focus(); return; } m.close(); change(g, () => M.addLog(g, v)); };
   $('form', m.w).onsubmit = e => { e.preventDefault(); ok(+inp.value); }; $('[data-ok]', m.w).onclick = () => ok(+inp.value);
@@ -168,7 +191,7 @@ function renderGoals() {
   $('.q-tpl').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { draft = fromTpl(TPL[b.dataset.t]); location.hash = '#goal-new'; } };
 }
 function renderGoalForm(id) {
-  const old = id && M.goalOf(id); if (id && (!old || old.until)) { location.replace('#goals'); return; }
+  const old = id && M.goalOf(id); if (id && (!old || old.until || M.isOnce(old))) { location.replace('#goals'); return; }
   const g = { days: [], visible: true, name: '', cat: 'water', freq: 'daily', total: 1, unit: '', times: 1, ...(old || draft || {}) }; const from = draft?.from; draft = null;
   g.days = [...g.days];
   shell(old ? '修改目標' : '新增目標', `<form class="card q-form" novalidate>
@@ -230,7 +253,7 @@ function renderStats(still = false) {
 const nav = (t, end) => `<div class="q-nav"><button data-go="-1" aria-label="上一個">‹</button><h2>${t}</h2><button data-go="1" aria-label="下一個" ${end ? 'disabled' : ''}>›</button></div>`;
 function weekView() {
   const t = M.today(); wk0 ||= M.weekStart(t); const D = M.WEEK.map((_, i) => M.addDays(wk0, i)), md = k => `${+k.slice(5, 7)}/${+k.slice(8)}`;
-  const L = M.S.goals.filter(g => g.since <= D[6] && (!g.until || g.until > D[0]));
+  const ex = D.map(M.extraDone), L = M.S.goals.filter(g => !M.isOnce(g) && g.since <= D[6] && (!g.until || g.until > D[0]));
   const cell = (g, k) => {
     if (k > t) return M.scheduled(g, k) ? '<div class="q-dot future"></div>' : '<div class="q-dot off">－</div>';
     if (!M.scheduled(g, k)) return '<div class="q-dot off">－</div>';
@@ -239,7 +262,7 @@ function weekView() {
   };
   return nav(`${md(D[0])} 到 ${md(D[6])}`, wk0 >= M.weekStart(t)) + `<section class="card"><div class="q-wk" style="margin-bottom:12px">${D.map((k, i) => `<small class="${k === t ? 'now' : ''}">${M.WEEK[i]}<br>${+k.slice(8)}</small>`).join('')}</div>
     ${L.map(g => { const ds = D.filter(k => k <= t && M.scheduled(g, k)), p = M.isWeekly(g) ? M.progress(g, D[0]) : null;
-      return `<div class="q-wgoal"><div><b>${M.catOf(g.cat).icon} ${esc(g.name)}</b><span>${p ? `${p.times}／${g.times} 次` : `${ds.filter(k => M.progress(g, k).done).length}／${ds.length} 天`}</span></div><div class="q-wk">${D.map(k => cell(g, k)).join('')}</div></div>`; }).join('') || '<p class="q-none">這週還沒有目標</p>'}</section>`;
+      return `<div class="q-wgoal"><div><b>${M.catOf(g.cat).icon} ${esc(g.name)}</b><span>${p ? `${p.times}／${g.times} 次` : `${ds.filter(k => M.progress(g, k).done).length}／${ds.length} 天`}</span></div><div class="q-wk">${D.map(k => cell(g, k)).join('')}</div></div>`; }).join('') || '<p class="q-none">這週還沒有目標</p>'}${ex.some(Boolean) ? `<div class="q-wgoal"><div><b>⭐ 臨時任務</b><span>完成 ${ex.reduce((a, b) => a + b, 0)} 個</span></div><div class="q-wk">${ex.map(n => n ? `<div class="q-dot full">${n}</div>` : '<div class="q-dot off">－</div>').join('')}</div></div>` : ''}</section>`;
 }
 function monthView() {
   const t = M.today(); mo0 ||= t.slice(0, 8) + '01'; const f = M.parse(mo0), n = new Date(f.getFullYear(), f.getMonth() + 1, 0).getDate(), pad = M.dow(mo0), R = M.rewards();
@@ -247,16 +270,16 @@ function monthView() {
   if (only && !M.goalOf(only)) only = '';
   const og = only && M.goalOf(only), mini = monsterSVG({ ...M.S.monster, bg: 'none' }, { scale: 1 });
   const day = i => { const k = mo0.slice(0, 8) + String(i).padStart(2, '0'); if (k > t) return `<button class="q-day future" disabled><span>${i}</span></button>`;
-    let w = 0, full = false, txt = '沒有目標';
+    let w = 0, full = false, txt = '沒有目標'; const star = og ? 0 : M.extraDone(k);
     if (og) { if (M.isWeekly(og)) { full = M.S.logs.some(l => l.gid === og.id && l.date === k); txt = full ? '有做' : '沒做'; } else if (M.scheduled(og, k)) { const p = M.progress(og, k); w = p.f; full = p.done; txt = full ? '達成' : `${Math.round(w * 100)}%`; } }
     else { const s = M.dayStat(k); if (s.total) { w = s.done / s.total; full = s.done === s.total; txt = `達成 ${s.done}／${s.total}`; } }
-    return `<button class="q-day ${full ? 'full' : ''} ${k === t ? 'now' : ''}" style="--w:${Math.round(w * 100)}%" data-day="${k}" aria-pressed="${pick === k}" aria-label="${dateText(k)}，${txt}"><span>${i}</span>${full ? mini : ''}</button>`; };
+    return `<button class="q-day ${full ? 'full' : ''} ${k === t ? 'now' : ''}" style="--w:${Math.round(w * 100)}%" data-day="${k}" aria-pressed="${pick === k}" aria-label="${dateText(k)}，${txt}${star ? `，臨時任務 ${star} 個` : ''}"><span>${i}</span>${full ? mini : ''}${star ? '<em>⭐</em>' : ''}</button>`; };
   const list = pick ? M.S.goals.filter(g => M.isWeekly(g) ? M.S.logs.some(l => l.gid === g.id && l.date === pick) : M.scheduled(g, pick)) : [];
-  return `<div class="q-tpl"><button class="q-pill" data-only="" aria-pressed="${!only}">全部</button>${M.S.goals.map(g => `<button class="q-pill" data-only="${g.id}" aria-pressed="${only === g.id}">${M.catOf(g.cat).icon} ${esc(g.name)}</button>`).join('')}</div>`
+  return `<div class="q-tpl"><button class="q-pill" data-only="" aria-pressed="${!only}">全部</button>${M.S.goals.filter(g => !M.isOnce(g)).map(g => `<button class="q-pill" data-only="${g.id}" aria-pressed="${only === g.id}">${M.catOf(g.cat).icon} ${esc(g.name)}</button>`).join('')}</div>`
     + nav(`${f.getFullYear()} 年 ${f.getMonth() + 1} 月`, mo0.slice(0, 7) >= t.slice(0, 7))
     + `<section class="card"><div class="q-cal">${M.WEEK.map(w => `<small>${w}</small>`).join('')}${'<i></i>'.repeat(pad)}${Array.from({ length: n }, (_, i) => day(i + 1)).join('')}</div>
-      <div class="q-key"><span><i style="background:var(--p-red)"></i>${og ? '達成' : '當天全部達成'}</span><span><i style="background:linear-gradient(0deg,var(--p-sun) 50%,var(--surface) 50%)"></i>達成一部分</span></div></section>`
-    + (pick ? `<section class="card"><h3>${dateText(pick)}</h3>${list.length ? `<ul class="q-dl">${list.map(g => { const p = M.progress(g, pick), wkly = M.isWeekly(g); return `<li><span>${M.catOf(g.cat).icon}</span><span>${esc(g.name)}</span><b>${wkly ? '有做' : g.unit ? `${M.num(p.amt)}${esc(g.unit)}` : `${p.times}／${g.times} 次`}</b><span class="chip ${p.done || wkly ? 'new' : ''}">${wkly ? '每週' : p.done ? '達成' : '未達成'}</span></li>`; }).join('')}</ul>` : '<p class="muted">這天沒有紀錄</p>'}</section>` : '');
+      <div class="q-key"><span><i style="background:var(--p-red)"></i>${og ? '達成' : '當天全部達成'}</span><span><i style="background:linear-gradient(0deg,var(--p-sun) 50%,var(--surface) 50%)"></i>達成一部分</span>${og ? '' : '<span>⭐ 完成臨時任務</span>'}</div></section>`
+    + (pick ? `<section class="card"><h3>${dateText(pick)}</h3>${list.length ? `<ul class="q-dl">${list.map(g => { const p = M.progress(g, pick), wkly = M.isWeekly(g); return `<li><span>${M.catOf(g.cat).icon}</span><span>${esc(g.name)}</span><b>${wkly ? '有做' : g.unit ? `${M.num(p.amt)}${esc(g.unit)}` : `${p.times}／${g.times} 次`}</b><span class="chip ${p.done || wkly ? 'new' : ''}">${wkly ? '每週' : M.isOnce(g) && p.done ? '臨時達成' : p.done ? '達成' : '未達成'}</span></li>`; }).join('')}</ul>` : '<p class="muted">這天沒有紀錄</p>'}</section>` : '');
 }
 function sumView() {
   const s = M.streaks(), R = M.rewards(), L = M.activeGoals(), rs = L.map(g => [g, M.goalRate(g)]), n = rs.reduce((a, [, r]) => a + r.n, 0), d = rs.reduce((a, [, r]) => a + r.d, 0);
@@ -314,7 +337,7 @@ function renderDesign() {
 }
 
 // ───────── 5. 好友狀況 ─────────
-const fday = f => { const d = f.goals.filter(([g]) => !M.isWeekly(g)); return [d.filter(([g, n]) => n >= g.times).length, d.length]; };
+const fday = f => { const d = f.goals.filter(([g]) => !M.isWeekly(g) && !M.isOnce(g)); return [d.filter(([g, n]) => n >= g.times).length, d.length]; };
 function renderFriends() {
   shell('好友狀況', `${M.S.friends.map(f => { const [d, n] = fday(f); return `<a class="card q-friend" href="#friend-${f.id}"><div class="q-pen${bgClass(f.monster)}">${drawMon(f.monster, f.level, f.cats, f.monster.name)}</div>
       <div class="q-hero-info"><b>${esc(f.who)}<small>Lv.${f.level}</small></b><span class="muted small">${esc(f.monster.name)}，連續 ${f.streak} 天</span><div class="q-bar"><i style="width:${n ? d / n * 100 : 0}%"></i></div><span class="small"><b>今天達成 ${d}／${n}</b></span></div></a>`; }).join('')}
@@ -324,7 +347,7 @@ function renderFriends() {
 }
 function renderFriend(id) {
   const R = M.rewards(), t = M.today(), me = id === 'me';
-  const f = me ? { who: '好友看到的我', monster: M.S.monster, level: R.level, cats: R.cats, streak: M.streaks().cur, week: Array.from({ length: 7 }, (_, i) => { const s = M.dayStat(M.addDays(t, i - 6)); return s.total ? s.done / s.total : 0; }), goals: M.activeGoals().filter(g => M.scheduled(g, t)).map(g => [g, M.progress(g).times]) } : M.S.friends.find(x => x.id === id);
+  const f = me ? { who: '好友看到的我', monster: M.S.monster, level: R.level, cats: R.cats, streak: M.streaks().cur, week: Array.from({ length: 7 }, (_, i) => { const s = M.dayStat(M.addDays(t, i - 6)); return s.total ? s.done / s.total : 0; }), goals: M.goalsToday().map(g => [g, M.progress(g).times]) } : M.S.friends.find(x => x.id === id);
   if (!f) { location.replace('#friends'); return; }
   shell(f.who, `<div class="q-stage${bgClass(f.monster)}">${drawMon(f.monster, f.level, f.cats, f.monster.name)}</div>
     <section class="card"><div class="q-mhead"><h2>${esc(f.monster.name)}</h2><span class="q-lv" style="font-size:22px">Lv.${f.level}</span></div><p class="muted">連續達成 ${f.streak} 天</p>

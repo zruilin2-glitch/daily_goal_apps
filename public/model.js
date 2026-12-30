@@ -23,13 +23,14 @@ export const dow = k => (parse(k).getDay() + 6) % 7;
 export const weekStart = k => addDays(k, -dow(k));
 
 // ── 目標 ──
-// freq：daily 每天｜weekly 一週累積幾次｜days 指定星期幾
+// freq：daily 每天｜weekly 一週累積幾次｜days 指定星期幾｜once 臨時任務（只有 since 那一天）
 export const isWeekly = g => g.freq === 'weekly';
-export const scheduled = (g, k) => g.since <= k && (!g.until || k < g.until) && (g.freq !== 'days' || g.days.includes(dow(k)));
+export const isOnce = g => g.freq === 'once';
+export const scheduled = (g, k) => isOnce(g) ? g.since === k : g.since <= k && (!g.until || k < g.until) && (g.freq !== 'days' || g.days.includes(dow(k)));
 export const periodOf = (g, k) => isWeekly(g) ? weekStart(k) : k;
 export const stepOf = g => g.total / g.times;
 export const num = v => (Math.round(v * 10) / 10).toLocaleString('zh-TW');
-export const freqText = g => g.freq === 'daily' ? '每天' : g.freq === 'weekly' ? '每週累積' : `每週${g.days.length === 7 ? '每天' : g.days.map(d => WEEK[d]).join('、')}`;
+export const freqText = g => isOnce(g) ? '今天的臨時任務' : g.freq === 'daily' ? '每天' : g.freq === 'weekly' ? '每週累積' : `每週${g.days.length === 7 ? '每天' : g.days.map(d => WEEK[d]).join('、')}`;
 export const planText = g => g.unit ? `${num(g.total)}${g.unit}，分 ${g.times} 次` : `${g.times} 次`;
 
 const KEY = 'goal-monster-mvp-1';
@@ -71,7 +72,12 @@ export function saveGoal(g) {
 }
 // 刪除：以後不再出現，過去的紀錄和經驗值留著
 export function dropGoal(id) { const g = goalOf(id); g.until = today(); save(); }
-export const activeGoals = () => S.goals.filter(g => !g.until);
+export const activeGoals = () => S.goals.filter(g => !g.until && !isOnce(g)); // 固定的目標
+export const goalsToday = () => S.goals.filter(g => !g.until && scheduled(g, today()));
+// 臨時任務：當天額外加的。做完有獎勵、算連續；沒做完不影響當天的達成狀況
+export function addOnceTask({ name, cat, times, visible }) { const g = { id: uid(), name, cat, freq: 'once', days: [], total: times, unit: '', times, visible, since: today() }; S.goals.push(g); save(); return g; }
+export function removeOnceTask(id) { S.goals = S.goals.filter(g => g.id !== id); S.logs = S.logs.filter(l => l.gid !== id); save(); }
+export const extraDone = k => S.goals.filter(g => isOnce(g) && g.since === k && progress(g, k).done).length;
 
 // ── 獎勵：全部由紀錄算出來，撤銷就自動扣回 ──
 export const RULE = { daily: { xp: 10, coin: 1 }, weekly: { xp: 30, coin: 3 }, capXp: 60, capCoin: 6 };
@@ -104,9 +110,9 @@ export const titleOf = n => [...TITLES].reverse().find(([x]) => n >= x)?.[1];
 export function buy(part, v) { S.spent += shopPrice(part, v); S.owned.push(shopItem(part, v)); save(); }
 
 // ── 統計 ──
-// 某一天的「每日」目標完成幾個（每週累積的目標不算進單日）
+// 某一天的「每日」目標完成幾個（每週累積和臨時任務不算進單日）
 export function dayStat(k) {
-  const L = S.goals.filter(g => !isWeekly(g) && scheduled(g, k));
+  const L = S.goals.filter(g => !isWeekly(g) && !isOnce(g) && scheduled(g, k));
   return { total: L.length, done: L.filter(g => progress(g, k).done).length };
 }
 export function streaks() {
@@ -147,6 +153,9 @@ function seed() {
     if (g.freq === 'weekly') { if ([0, 2, 5].includes(dow(k)) && rnd() < .85) put(g, k, 1, 0); continue; }
     const n = rnd() < .76 ? g.times : Math.floor(rnd() * g.times);
     for (let i = 0; i < n; i++) put(g, k, stepOf(g), i);
+  }
+  for (const [i, name, cat, ago] of [[1, '幫媽媽搬家', 'life', 9], [2, '爬山', 'sport', 4], [3, '報名英文檢定', 'read', 1]]) {
+    const g = G('once' + i, name, cat, 'once', 1, '', 1, { since: addDays(t, -ago) }); goals.push(g); put(g, g.since, 1, 2);
   }
   put(goals[0], t, 1000, 0); put(goals[2], t, 1, 0); put(goals[1], t, 20, 1);
   return {
