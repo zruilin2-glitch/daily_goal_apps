@@ -104,3 +104,6 @@
 :root[data-theme="dark"] .q-lv, :root[data-theme="dark"] .q-hero-info > b small { color: var(--p-sun); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .q-lv, :root:not([data-theme="light"]) .q-hero-info > b small { color: var(--p-sun); } }
 @media (prefers-reduced-motion: reduce) { .q-row, .q-stamp, .q-pop, .m-body, .q-card, .q-level .mon, .q-bar i { animation: none !important; transition: none !important; } .q-pop { opacity: 0; } }
+/* 深色模式：月曆的黃色調暗，日期才看得清楚 */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .q-day { --p-sun: #8a6d14; } }
+:root[data-theme="dark"] .q-day { --p-sun: #8a6d14; }
