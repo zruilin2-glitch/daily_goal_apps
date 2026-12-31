@@ -118,3 +118,11 @@
 /* 登入、帳號 */
 .q-login { max-width: 440px; } .q-login h1 { text-align: center; font-size: 32px; } .q-login .q-stage, .modal .q-stage { height: 180px; } .q-login .q-stage > .monster, .modal .q-stage > .monster { width: 170px; height: 170px; }
 .account { display: flex; flex-direction: column; gap: 8px; } .q-re { display: flex; gap: 10px; } .q-re input { flex: 1; } .q-re .btn { min-height: 46px; flex-shrink: 0; }
+
+/* Netlify 免費方案會在右下角固定放一個標章（不能關）。標章出現時把底部讓出來，分頁和按鈕才不會被蓋住。 */
+body:has(> #nl-badge-frame) { --badge: max(64px, env(safe-area-inset-bottom, 0px)); }
+body:has(> #nl-badge-frame) .tabbar { padding-bottom: calc(4px + var(--badge)); }
+body:has(> #nl-badge-frame) .page { padding-bottom: calc(24px + var(--badge)); }
+body:has(> #nl-badge-frame) .page.with-tabs { padding-bottom: calc(var(--tabbar-h) + 32px + var(--badge)); }
+body:has(> #nl-badge-frame) .toast { bottom: calc(var(--tabbar-h) + 24px + var(--badge)); }
+body:has(> #nl-badge-frame) :is(.modal-wrap, .stage) { padding-bottom: calc(16px + var(--badge)); }
