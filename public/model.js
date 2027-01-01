@@ -60,15 +60,12 @@ export const goalOf = id => S.goals.find(g => g.id === id);
 
 // 一筆紀錄：amt 是實際的量，f 是當下佔目標的比例（之後改目標不會影響過去）
 export const logsOf = (g, k) => { const p = periodOf(g, k); return S.logs.filter(l => l.gid === g.id && periodOf(g, l.date) === p); };
+export const dayAmt = (g, k) => S.logs.reduce((a, l) => l.gid === g.id && l.date === k ? a + l.amt : a, 0); // 只算那一天，每週目標用
 export function progress(g, k = today()) {
   const L = logsOf(g, k), amt = L.reduce((a, l) => a + l.amt, 0), f = L.reduce((a, l) => a + l.f, 0);
   return { amt, f: Math.min(1, f), times: Math.floor(f * g.times + 1e-6), over: Math.max(0, Math.round((amt - g.total) * 100) / 100), done: f >= 1 - 1e-6, count: L.length };
 }
 export function addLog(g, amt, k = today()) { const l = { id: uid(), gid: g.id, date: k, ts: Date.now(), amt, f: amt / g.total }; S.logs.push(l); save(); send('logs', [l]); }
-export function undoLog(g, k = today()) {
-  const L = logsOf(g, k); if (!L.length) return null;
-  const last = L[L.length - 1]; removeLog(last.id); return last;
-}
 export function removeLog(id) { S.logs = S.logs.filter(l => l.id !== id); save(); send('delLog', id); }
 export function saveGoal(g) {
   const i = S.goals.findIndex(x => x.id === g.id);
@@ -86,7 +83,7 @@ export function dropGoal(id) { const g = goalOf(id); g.until = today(); save(); 
 export const activeGoals = () => S.goals.filter(g => !g.until && !isOnce(g)); // 固定的目標
 export const goalsToday = () => S.goals.filter(g => !g.until && scheduled(g, today()));
 // 臨時任務：當天額外加的。做完有獎勵、算連續；沒做完不影響當天的達成狀況
-export function addOnceTask({ name, cat, times, visible }) { const g = { id: uid(), name, cat, freq: 'once', days: [], total: times, unit: '', times, visible, since: today() }; S.goals.push(g); save(); send('goal', { ...g }); return g; }
+export function addOnceTask({ name, cat, times, visible, since = today() }) { const g = { id: uid(), name, cat, freq: 'once', days: [], total: times, unit: '', times, visible, since }; S.goals.push(g); save(); send('goal', { ...g }); return g; }
 export function removeOnceTask(id) { S.goals = S.goals.filter(g => g.id !== id); S.logs = S.logs.filter(l => l.gid !== id); save(); send('delGoal', id); }
 export function saveMonster(m) { S.monster = m; save(); send('monster', { ...m }); }
 export const extraDone = k => S.goals.filter(g => isOnce(g) && g.since === k && progress(g, k).done).length;
